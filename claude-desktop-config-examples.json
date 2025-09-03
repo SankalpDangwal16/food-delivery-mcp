@@ -1,0 +1,41 @@
+{
+  "comment": "Choose ONE of these configurations for your Claude Desktop config file",
+  
+  "option1_binary": {
+    "description": "Use the compiled binary directly (fastest)",
+    "mcpServers": {
+      "food-delivery": {
+        "command": "/path/to/food-delivery-mcp/src/FoodDeliveryMcp.Server/bin/Release/net9.0/FoodDeliveryMcp.Server"
+      }
+    }
+  },
+  
+  "option2_dotnet_run": {
+    "description": "Use dotnet run (rebuilds if needed)",
+    "mcpServers": {
+      "food-delivery": {
+        "command": "dotnet",
+        "args": [
+          "run",
+          "--project",
+          "/path/to/food-delivery-mcp/src/FoodDeliveryMcp.Server",
+          "-c",
+          "Release"
+        ]
+      }
+    }
+  },
+  
+  "option3_dotnet_exec": {
+    "description": "Use dotnet exec with DLL",
+    "mcpServers": {
+      "food-delivery": {
+        "command": "dotnet",
+        "args": [
+          "exec",
+          "/path/to/food-delivery-mcp/src/FoodDeliveryMcp.Server/bin/Release/net9.0/FoodDeliveryMcp.Server.dll"
+        ]
+      }
+    }
+  }
+}
