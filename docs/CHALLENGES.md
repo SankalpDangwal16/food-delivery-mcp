@@ -22,7 +22,25 @@ Cutting-edge problems involving distributed systems and advanced algorithms.
 
 ## Available Challenges
 
-### 1. Surge Pricing Algorithm 🟡
+### 1. Restaurant Menu Management 🟢
+**Prompt ID**: `menu-management`
+
+**Skills Tested**:
+- MCP tool creation
+- CRUD operations
+- Data validation
+- LINQ queries
+- Unit testing
+
+**Description**: Build MCP tools for managing restaurant menus with bulk updates, dietary filtering, and analytics.
+
+**Time Estimate**: 2-3 hours
+
+**Details**: See [CHALLENGE_JUNIOR_MENU_MANAGEMENT.md](CHALLENGE_JUNIOR_MENU_MANAGEMENT.md)
+
+---
+
+### 2. Surge Pricing Algorithm 🟡
 **Prompt ID**: `implement-surge-pricing`
 
 **Skills Tested**:
@@ -37,7 +55,7 @@ Cutting-edge problems involving distributed systems and advanced algorithms.
 
 ---
 
-### 2. Delivery Route Optimization 🔴
+### 3. Delivery Route Optimization 🔴
 **Prompt ID**: `optimize-delivery-routes`
 
 **Skills Tested**:
@@ -52,7 +70,7 @@ Cutting-edge problems involving distributed systems and advanced algorithms.
 
 ---
 
-### 3. Concurrent Order Processing 🔴
+### 4. Concurrent Order Processing 🔴
 **Prompt ID**: `handle-concurrent-orders`
 
 **Skills Tested**:
@@ -67,7 +85,7 @@ Cutting-edge problems involving distributed systems and advanced algorithms.
 
 ---
 
-### 4. Loyalty Rewards System 🟡
+### 5. Loyalty Rewards System 🟡
 **Prompt ID**: `loyalty-rewards-system`
 
 **Skills Tested**:
@@ -82,7 +100,7 @@ Cutting-edge problems involving distributed systems and advanced algorithms.
 
 ---
 
-### 5. Real-Time Order Tracking ⚫
+### 6. Real-Time Order Tracking ⚫
 **Prompt ID**: `realtime-tracking`
 
 **Skills Tested**:
@@ -97,7 +115,7 @@ Cutting-edge problems involving distributed systems and advanced algorithms.
 
 ---
 
-### 6. Fraud Detection System ⚫
+### 7. Fraud Detection System ⚫
 **Prompt ID**: `fraud-detection`
 
 **Skills Tested**:
