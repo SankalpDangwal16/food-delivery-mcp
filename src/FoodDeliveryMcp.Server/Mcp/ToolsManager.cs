@@ -1,0 +1,524 @@
+using System.Text.Json;
+using FoodDeliveryMcp.Server.Models;
+using FoodDeliveryMcp.Server.Services;
+
+namespace FoodDeliveryMcp.Server.Mcp;
+
+public class ToolsManager
+{
+    private readonly RestaurantService _restaurantService;
+    private readonly OrderService _orderService;
+    private readonly DeliveryService _deliveryService;
+    private readonly PricingService _pricingService;
+    private readonly DataStore _dataStore;
+
+    public ToolsManager(
+        RestaurantService restaurantService,
+        OrderService orderService,
+        DeliveryService deliveryService,
+        PricingService pricingService,
+        DataStore dataStore)
+    {
+        _restaurantService = restaurantService;
+        _orderService = orderService;
+        _deliveryService = deliveryService;
+        _pricingService = pricingService;
+        _dataStore = dataStore;
+    }
+
+    public List<Dictionary<string, object>> GetToolsList()
+    {
+        var tools = new List<Dictionary<string, object>>
+        {
+            // Restaurant Tools
+            CreateToolDefinition("search_restaurants", 
+                "Search for restaurants by cuisine, rating, or availability",
+                new Dictionary<string, object>
+                {
+                    ["cuisine"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Cuisine type filter" },
+                    ["minRating"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Minimum rating (1-5)" },
+                    ["isOpen"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = "Filter for open restaurants" }
+                }),
+            
+            CreateToolDefinition("get_restaurant_details",
+                "Get detailed information about a specific restaurant",
+                new Dictionary<string, object>
+                {
+                    ["restaurantId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Restaurant ID" }
+                },
+                new[] { "restaurantId" }),
+            
+            CreateToolDefinition("get_menu",
+                "Get menu for a restaurant",
+                new Dictionary<string, object>
+                {
+                    ["restaurantId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Restaurant ID" }
+                },
+                new[] { "restaurantId" }),
+            
+            CreateToolDefinition("get_nearby_restaurants",
+                "Get restaurants near a specific location",
+                new Dictionary<string, object>
+                {
+                    ["latitude"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Latitude coordinate" },
+                    ["longitude"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Longitude coordinate" },
+                    ["radiusKm"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Search radius in kilometers", ["default"] = 5 }
+                },
+                new[] { "latitude", "longitude" }),
+            
+            CreateToolDefinition("add_menu_item",
+                "Add a new menu item to a restaurant",
+                new Dictionary<string, object>
+                {
+                    ["restaurantId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Restaurant ID" },
+                    ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Item name" },
+                    ["description"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Item description" },
+                    ["price"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Item price" },
+                    ["category"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Item category" },
+                    ["preparationTimeMinutes"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Preparation time", ["default"] = 15 }
+                },
+                new[] { "restaurantId", "name", "description", "price", "category" }),
+            
+            // Order Tools
+            CreateToolDefinition("create_order",
+                "Create a new order",
+                new Dictionary<string, object>
+                {
+                    ["customerId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Customer ID" },
+                    ["restaurantId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Restaurant ID" },
+                    ["items"] = new Dictionary<string, object> 
+                    { 
+                        ["type"] = "array", 
+                        ["description"] = "Order items",
+                        ["items"] = new Dictionary<string, object>
+                        {
+                            ["type"] = "object",
+                            ["properties"] = new Dictionary<string, object>
+                            {
+                                ["menuItemId"] = new Dictionary<string, object> { ["type"] = "string" },
+                                ["quantity"] = new Dictionary<string, object> { ["type"] = "number" }
+                            }
+                        }
+                    },
+                    ["deliveryAddress"] = new Dictionary<string, object>
+                    {
+                        ["type"] = "object",
+                        ["description"] = "Delivery address",
+                        ["properties"] = new Dictionary<string, object>
+                        {
+                            ["street"] = new Dictionary<string, object> { ["type"] = "string" },
+                            ["city"] = new Dictionary<string, object> { ["type"] = "string" },
+                            ["state"] = new Dictionary<string, object> { ["type"] = "string" },
+                            ["zipCode"] = new Dictionary<string, object> { ["type"] = "string" }
+                        }
+                    }
+                },
+                new[] { "customerId", "restaurantId", "items", "deliveryAddress" }),
+            
+            CreateToolDefinition("get_order_status",
+                "Get the current status of an order",
+                new Dictionary<string, object>
+                {
+                    ["orderId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Order ID" }
+                },
+                new[] { "orderId" }),
+            
+            CreateToolDefinition("update_order_status",
+                "Update the status of an order",
+                new Dictionary<string, object>
+                {
+                    ["orderId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Order ID" },
+                    ["status"] = new Dictionary<string, object> 
+                    { 
+                        ["type"] = "string", 
+                        ["description"] = "New status",
+                        ["enum"] = new[] { "Pending", "Confirmed", "Preparing", "Ready", "OutForDelivery", "Delivered", "Cancelled" }
+                    }
+                },
+                new[] { "orderId", "status" }),
+            
+            CreateToolDefinition("get_customer_orders",
+                "Get all orders for a customer",
+                new Dictionary<string, object>
+                {
+                    ["customerId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Customer ID" },
+                    ["includeHistory"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = "Include completed orders", ["default"] = false }
+                },
+                new[] { "customerId" }),
+            
+            // Delivery Tools
+            CreateToolDefinition("find_optimal_driver",
+                "Find the best available driver for an order",
+                new Dictionary<string, object>
+                {
+                    ["orderId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Order ID" }
+                },
+                new[] { "orderId" }),
+            
+            CreateToolDefinition("assign_driver",
+                "Assign a driver to an order",
+                new Dictionary<string, object>
+                {
+                    ["orderId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Order ID" },
+                    ["driverId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driver ID" }
+                },
+                new[] { "orderId", "driverId" }),
+            
+            CreateToolDefinition("get_driver_status",
+                "Get current status and location of a driver",
+                new Dictionary<string, object>
+                {
+                    ["driverId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driver ID" }
+                },
+                new[] { "driverId" }),
+            
+            CreateToolDefinition("optimize_delivery_route",
+                "Optimize delivery route for multiple orders",
+                new Dictionary<string, object>
+                {
+                    ["driverId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Driver ID" },
+                    ["orderIds"] = new Dictionary<string, object> 
+                    { 
+                        ["type"] = "array", 
+                        ["description"] = "List of order IDs",
+                        ["items"] = new Dictionary<string, object> { ["type"] = "string" }
+                    }
+                },
+                new[] { "driverId", "orderIds" }),
+            
+            // Pricing Tools
+            CreateToolDefinition("calculate_surge_price",
+                "Calculate surge pricing multiplier for current demand",
+                new Dictionary<string, object>
+                {
+                    ["restaurantId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Restaurant ID" }
+                },
+                new[] { "restaurantId" }),
+            
+            CreateToolDefinition("apply_promo_code",
+                "Apply a promotional code to an order",
+                new Dictionary<string, object>
+                {
+                    ["orderId"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Order ID" },
+                    ["promoCode"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "Promotional code" }
+                },
+                new[] { "orderId", "promoCode" }),
+            
+            CreateToolDefinition("calculate_delivery_fee",
+                "Calculate delivery fee based on distance and conditions",
+                new Dictionary<string, object>
+                {
+                    ["distanceKm"] = new Dictionary<string, object> { ["type"] = "number", ["description"] = "Distance in kilometers" }
+                },
+                new[] { "distanceKm" })
+        };
+        
+        return tools;
+    }
+
+    private Dictionary<string, object> CreateToolDefinition(
+        string name, 
+        string description, 
+        Dictionary<string, object> properties,
+        string[]? required = null)
+    {
+        var schema = new Dictionary<string, object>
+        {
+            ["type"] = "object",
+            ["properties"] = properties
+        };
+        
+        if (required != null && required.Length > 0)
+        {
+            schema["required"] = required;
+        }
+        
+        return new Dictionary<string, object>
+        {
+            ["name"] = name,
+            ["description"] = description,
+            ["inputSchema"] = schema
+        };
+    }
+
+    public async Task<object> ExecuteToolAsync(string toolName, JsonElement? arguments)
+    {
+        return toolName switch
+        {
+            // Restaurant tools
+            "search_restaurants" => await HandleSearchRestaurants(arguments),
+            "get_restaurant_details" => await HandleGetRestaurantDetails(arguments),
+            "get_menu" => await HandleGetMenu(arguments),
+            "get_nearby_restaurants" => await HandleGetNearbyRestaurants(arguments),
+            "add_menu_item" => await HandleAddMenuItem(arguments),
+            
+            // Order tools
+            "create_order" => await HandleCreateOrder(arguments),
+            "get_order_status" => await HandleGetOrderStatus(arguments),
+            "update_order_status" => await HandleUpdateOrderStatus(arguments),
+            "get_customer_orders" => await HandleGetCustomerOrders(arguments),
+            
+            // Delivery tools
+            "find_optimal_driver" => await HandleFindOptimalDriver(arguments),
+            "assign_driver" => await HandleAssignDriver(arguments),
+            "get_driver_status" => await HandleGetDriverStatus(arguments),
+            "optimize_delivery_route" => await HandleOptimizeDeliveryRoute(arguments),
+            
+            // Pricing tools
+            "calculate_surge_price" => await HandleCalculateSurgePrice(arguments),
+            "apply_promo_code" => await HandleApplyPromoCode(arguments),
+            "calculate_delivery_fee" => await HandleCalculateDeliveryFee(arguments),
+            
+            _ => throw new NotImplementedException($"Tool {toolName} not implemented")
+        };
+    }
+
+    // Restaurant tool handlers
+    private async Task<object> HandleSearchRestaurants(JsonElement? arguments)
+    {
+        var cuisine = arguments?.TryGetProperty("cuisine", out var c) == true ? c.GetString() : null;
+        double? minRating = arguments?.TryGetProperty("minRating", out var r) == true ? (double?)r.GetDouble() : null;
+        bool? isOpen = arguments?.TryGetProperty("isOpen", out var o) == true ? (bool?)o.GetBoolean() : null;
+        
+        var restaurants = await _restaurantService.SearchRestaurantsAsync(cuisine, minRating, isOpen);
+        return restaurants;
+    }
+
+    private async Task<object> HandleGetRestaurantDetails(JsonElement? arguments)
+    {
+        var restaurantId = arguments?.GetProperty("restaurantId").GetString() 
+            ?? throw new ArgumentException("restaurantId is required");
+        
+        var restaurant = await _restaurantService.GetRestaurantByIdAsync(restaurantId);
+        return restaurant ?? throw new ArgumentException("Restaurant not found");
+    }
+
+    private async Task<object> HandleGetMenu(JsonElement? arguments)
+    {
+        var restaurantId = arguments?.GetProperty("restaurantId").GetString() 
+            ?? throw new ArgumentException("restaurantId is required");
+        
+        var menu = await _restaurantService.GetMenuAsync(restaurantId);
+        return menu;
+    }
+
+    private async Task<object> HandleGetNearbyRestaurants(JsonElement? arguments)
+    {
+        var latitude = arguments?.GetProperty("latitude").GetDouble() 
+            ?? throw new ArgumentException("latitude is required");
+        var longitude = arguments?.GetProperty("longitude").GetDouble() 
+            ?? throw new ArgumentException("longitude is required");
+        var radiusKm = arguments?.TryGetProperty("radiusKm", out var r) == true ? r.GetDouble() : 5.0;
+        
+        var restaurants = await _restaurantService.GetNearbyRestaurantsAsync(latitude, longitude, radiusKm);
+        return restaurants;
+    }
+
+    private async Task<object> HandleAddMenuItem(JsonElement? arguments)
+    {
+        var restaurantId = arguments?.GetProperty("restaurantId").GetString() 
+            ?? throw new ArgumentException("restaurantId is required");
+        var name = arguments?.GetProperty("name").GetString() 
+            ?? throw new ArgumentException("name is required");
+        var description = arguments?.GetProperty("description").GetString() 
+            ?? throw new ArgumentException("description is required");
+        var price = arguments?.GetProperty("price").GetDecimal() 
+            ?? throw new ArgumentException("price is required");
+        var category = arguments?.GetProperty("category").GetString() 
+            ?? throw new ArgumentException("category is required");
+        var prepTime = arguments?.TryGetProperty("preparationTimeMinutes", out var p) == true ? p.GetInt32() : 15;
+        
+        var menuItem = new MenuItem
+        {
+            Name = name,
+            Description = description,
+            Price = price,
+            Category = category,
+            PreparationTimeMinutes = prepTime,
+            IsAvailable = true
+        };
+        
+        var result = await _restaurantService.AddMenuItemAsync(restaurantId, menuItem);
+        return result ?? throw new ArgumentException("Failed to add menu item");
+    }
+
+    // Order tool handlers
+    private async Task<object> HandleCreateOrder(JsonElement? arguments)
+    {
+        var customerId = arguments?.GetProperty("customerId").GetString() 
+            ?? throw new ArgumentException("customerId is required");
+        var restaurantId = arguments?.GetProperty("restaurantId").GetString() 
+            ?? throw new ArgumentException("restaurantId is required");
+        
+        var itemsElement = arguments?.GetProperty("items");
+        var items = new List<OrderItem>();
+        foreach (var item in itemsElement?.EnumerateArray() ?? Enumerable.Empty<JsonElement>())
+        {
+            items.Add(new OrderItem
+            {
+                MenuItemId = item.GetProperty("menuItemId").GetString()!,
+                Quantity = item.GetProperty("quantity").GetInt32()
+            });
+        }
+        
+        var addressElement = arguments?.GetProperty("deliveryAddress");
+        var deliveryAddress = new Address
+        {
+            Street = addressElement?.GetProperty("street").GetString() ?? "",
+            City = addressElement?.GetProperty("city").GetString() ?? "",
+            State = addressElement?.GetProperty("state").GetString() ?? "",
+            ZipCode = addressElement?.GetProperty("zipCode").GetString() ?? ""
+        };
+        
+        var order = await _orderService.CreateOrderAsync(customerId, restaurantId, items, deliveryAddress);
+        return order;
+    }
+
+    private async Task<object> HandleGetOrderStatus(JsonElement? arguments)
+    {
+        var orderId = arguments?.GetProperty("orderId").GetString() 
+            ?? throw new ArgumentException("orderId is required");
+        
+        var order = await _orderService.GetOrderByIdAsync(orderId);
+        return new { orderId, status = order?.Status.ToString() ?? "Not found" };
+    }
+
+    private async Task<object> HandleUpdateOrderStatus(JsonElement? arguments)
+    {
+        var orderId = arguments?.GetProperty("orderId").GetString() 
+            ?? throw new ArgumentException("orderId is required");
+        var statusStr = arguments?.GetProperty("status").GetString() 
+            ?? throw new ArgumentException("status is required");
+        
+        if (!Enum.TryParse<OrderStatus>(statusStr, out var status))
+            throw new ArgumentException($"Invalid status: {statusStr}");
+        
+        var result = await _orderService.UpdateOrderStatusAsync(orderId, status);
+        return new { success = result != null, orderId, newStatus = status.ToString() };
+    }
+
+    private async Task<object> HandleGetCustomerOrders(JsonElement? arguments)
+    {
+        var customerId = arguments?.GetProperty("customerId").GetString() 
+            ?? throw new ArgumentException("customerId is required");
+        
+        var orders = await _orderService.GetOrdersByCustomerAsync(customerId);
+        return orders;
+    }
+
+    // Delivery tool handlers
+    private async Task<object> HandleFindOptimalDriver(JsonElement? arguments)
+    {
+        var orderId = arguments?.GetProperty("orderId").GetString() 
+            ?? throw new ArgumentException("orderId is required");
+        
+        var order = await _orderService.GetOrderByIdAsync(orderId);
+        if (order == null) throw new ArgumentException("Order not found");
+        
+        var driver = await _deliveryService.FindOptimalDriverAsync(order);
+        if (driver == null)
+            return new { message = "No available drivers found" };
+        return driver;
+    }
+
+    private async Task<object> HandleAssignDriver(JsonElement? arguments)
+    {
+        var orderId = arguments?.GetProperty("orderId").GetString() 
+            ?? throw new ArgumentException("orderId is required");
+        var driverId = arguments?.GetProperty("driverId").GetString() 
+            ?? throw new ArgumentException("driverId is required");
+        
+        var result = await _orderService.AssignDriverAsync(orderId, driverId);
+        return new { success = result, orderId, driverId };
+    }
+
+    private async Task<object> HandleGetDriverStatus(JsonElement? arguments)
+    {
+        var driverId = arguments?.GetProperty("driverId").GetString() 
+            ?? throw new ArgumentException("driverId is required");
+        
+        var driver = await _deliveryService.GetDriverByIdAsync(driverId);
+        if (driver == null) throw new ArgumentException("Driver not found");
+        
+        return new 
+        { 
+            driverId, 
+            name = driver.Name,
+            status = driver.Status.ToString(), 
+            location = driver.CurrentLocation,
+            currentOrderIds = driver.CurrentOrderIds,
+            stats = driver.Stats
+        };
+    }
+
+    private async Task<object> HandleOptimizeDeliveryRoute(JsonElement? arguments)
+    {
+        var driverId = arguments?.GetProperty("driverId").GetString() 
+            ?? throw new ArgumentException("driverId is required");
+        
+        var orderIdsElement = arguments?.GetProperty("orderIds");
+        var orderIds = new List<string>();
+        foreach (var id in orderIdsElement?.EnumerateArray() ?? Enumerable.Empty<JsonElement>())
+        {
+            orderIds.Add(id.GetString()!);
+        }
+        
+        // For now, return a simple route optimization result
+        // This would need a proper implementation in DeliveryService
+        var result = new
+        {
+            driverId,
+            orderIds,
+            optimizedRoute = orderIds, // In reality, this would be reordered
+            estimatedTime = orderIds.Count * 15, // Simplified estimation
+            totalDistance = orderIds.Count * 3.5 // Simplified distance
+        };
+        return await Task.FromResult(result);
+    }
+
+    // Pricing tool handlers
+    private async Task<object> HandleCalculateSurgePrice(JsonElement? arguments)
+    {
+        var restaurantId = arguments?.GetProperty("restaurantId").GetString() 
+            ?? throw new ArgumentException("restaurantId is required");
+        
+        var multiplier = await _pricingService.CalculateSurgePriceAsync(restaurantId, DateTime.UtcNow);
+        return new { restaurantId, surgeMultiplier = multiplier, appliedAt = DateTime.UtcNow };
+    }
+
+    private async Task<object> HandleApplyPromoCode(JsonElement? arguments)
+    {
+        var orderId = arguments?.GetProperty("orderId").GetString() 
+            ?? throw new ArgumentException("orderId is required");
+        var promoCode = arguments?.GetProperty("promoCode").GetString() 
+            ?? throw new ArgumentException("promoCode is required");
+        
+        var order = await _orderService.GetOrderByIdAsync(orderId);
+        if (order == null) throw new ArgumentException("Order not found");
+        
+        // Simplified promo code handling
+        decimal discount = promoCode.ToUpper() switch
+        {
+            "SAVE10" => order.Total * 0.1m,
+            "SAVE20" => order.Total * 0.2m,
+            "FIRSTORDER" => 5.00m,
+            _ => 0
+        };
+        
+        if (discount > 0)
+        {
+            order.Total -= discount;
+        }
+        
+        return new { orderId, promoCode, discountAmount = discount, newTotal = order.Total };
+    }
+
+    private async Task<object> HandleCalculateDeliveryFee(JsonElement? arguments)
+    {
+        var distanceKm = arguments?.GetProperty("distanceKm").GetDouble() 
+            ?? throw new ArgumentException("distanceKm is required");
+        
+        var fee = await _pricingService.CalculateDeliveryFeeAsync(distanceKm, DateTime.UtcNow);
+        return new { distanceKm, deliveryFee = fee, currency = "USD" };
+    }
+}
