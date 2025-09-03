@@ -1,4 +1,5 @@
 using FoodDeliveryMcp.Server.Models;
+using FoodDeliveryMcp.Server.Models.Analytics;
 using Microsoft.Extensions.Logging;
 
 namespace FoodDeliveryMcp.Server.Services;
@@ -140,60 +141,3 @@ public class MenuAnalyticsService
         return validCategories.Contains(category);
     }
 }
-
-#region Analytics Models
-
-public class PriceSummary
-{
-    public string RestaurantId { get; set; } = string.Empty;
-    public decimal AveragePrice { get; set; }
-    public MenuItemSummary? MostExpensive { get; set; }
-    public MenuItemSummary? LeastExpensive { get; set; }
-    public Dictionary<string, decimal> PriceByCategory { get; set; } = new();
-    public decimal MedianPrice { get; set; }
-    public int TotalItems { get; set; }
-}
-
-public class MenuItemSummary
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public decimal Price { get; set; }
-    public string Category { get; set; } = string.Empty;
-}
-
-public class CategoryBreakdown
-{
-    public string RestaurantId { get; set; } = string.Empty;
-    public Dictionary<string, CategoryStats> Categories { get; set; } = new();
-    public string MostPopularCategory { get; set; } = string.Empty;
-    public string LeastPopularCategory { get; set; } = string.Empty;
-}
-
-public class CategoryStats
-{
-    public int ItemCount { get; set; }
-    public decimal AveragePrice { get; set; }
-    public decimal PercentageOfMenu { get; set; }
-    public List<string> TopItems { get; set; } = new();
-}
-
-public class PreparationAnalysis
-{
-    public string RestaurantId { get; set; } = string.Empty;
-    public double AveragePreparationMinutes { get; set; }
-    public List<MenuItemSummary> LongestPrepItems { get; set; } = new();
-    public List<MenuItemSummary> QuickPrepItems { get; set; } = new();
-    public Dictionary<string, double> AveragePrepByCategory { get; set; } = new();
-    public List<string> Bottlenecks { get; set; } = new();
-}
-
-public class MenuItemProfitability
-{
-    public MenuItem Item { get; set; } = new();
-    public decimal EstimatedMargin { get; set; }
-    public decimal MarginPercentage { get; set; }
-    public string ProfitabilityRating { get; set; } = string.Empty; // "High", "Medium", "Low"
-}
-
-#endregion

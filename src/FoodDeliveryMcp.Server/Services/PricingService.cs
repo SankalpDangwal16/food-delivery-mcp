@@ -1,4 +1,5 @@
 using FoodDeliveryMcp.Server.Models;
+using FoodDeliveryMcp.Server.Models.Pricing;
 
 namespace FoodDeliveryMcp.Server.Services;
 
@@ -253,43 +254,4 @@ public class PricingService
         
         return discounts.FirstOrDefault(d => d.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
     }
-}
-
-public class DiscountResult
-{
-    public bool Success { get; set; }
-    public decimal DiscountAmount { get; set; }
-    public string Message { get; set; } = string.Empty;
-}
-
-public class LoyaltyDiscountResult
-{
-    public int DiscountPercentage { get; set; }
-    public bool FreeDelivery { get; set; }
-    public int PointsEarned { get; set; }
-    public string CurrentTier { get; set; } = string.Empty;
-}
-
-public class BundleDiscount
-{
-    public string BundleName { get; set; } = string.Empty;
-    public decimal DiscountAmount { get; set; }
-    public bool Applied { get; set; }
-}
-
-public class Discount
-{
-    public string Code { get; set; } = string.Empty;
-    public DiscountType Type { get; set; }
-    public decimal Value { get; set; }
-    public decimal MinimumOrderAmount { get; set; }
-    public decimal? MaxDiscountAmount { get; set; }
-    public DateTime ExpiresAt { get; set; }
-}
-
-public enum DiscountType
-{
-    Percentage,
-    FixedAmount,
-    FreeDelivery
 }
