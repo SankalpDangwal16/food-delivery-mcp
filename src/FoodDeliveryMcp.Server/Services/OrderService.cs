@@ -56,10 +56,12 @@ public class OrderService
             Description = "Order placed"
         });
         
-        _dataStore.Orders.Add(order);
+        // Use thread-safe method to add order
+        _dataStore.AddOrder(order);
         
         if (customer != null)
         {
+            // Thread-safe update of customer
             customer.OrderHistory.Add(order.Id);
             customer.LastOrderAt = DateTime.UtcNow;
         }

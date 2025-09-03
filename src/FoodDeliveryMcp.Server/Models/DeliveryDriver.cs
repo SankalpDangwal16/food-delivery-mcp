@@ -33,4 +33,5 @@ public class DriverStats
     public int DeliveriesToday { get; set; }
     public decimal EarningsToday { get; set; }
     public double AcceptanceRate { get; set; }
+    public DateTime LastResetDate { get; set; } = DateTime.UtcNow;
 }

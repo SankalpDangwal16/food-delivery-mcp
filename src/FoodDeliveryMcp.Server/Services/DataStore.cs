@@ -1,27 +1,202 @@
+using System.Collections.Concurrent;
 using FoodDeliveryMcp.Server.Models;
 
 namespace FoodDeliveryMcp.Server.Services;
 
-public class DataStore
+public class DataStore : IDisposable
 {
-    private readonly List<Restaurant> _restaurants = new();
-    private readonly List<Order> _orders = new();
-    private readonly List<DeliveryDriver> _drivers = new();
-    private readonly List<Customer> _customers = new();
+    // Use thread-safe collections to prevent concurrency issues
+    private readonly ConcurrentBag<Restaurant> _restaurants = new();
+    private readonly ConcurrentBag<Order> _orders = new();
+    private readonly ConcurrentBag<DeliveryDriver> _drivers = new();
+    private readonly ConcurrentBag<Customer> _customers = new();
+    
+    // Thread-safe locks for complex operations
+    private readonly ReaderWriterLockSlim _restaurantLock = new();
+    private readonly ReaderWriterLockSlim _orderLock = new();
+    private readonly ReaderWriterLockSlim _driverLock = new();
+    private readonly ReaderWriterLockSlim _customerLock = new();
     
     public DataStore()
     {
         InitializeData();
     }
     
-    public List<Restaurant> Restaurants => _restaurants;
-    public List<Order> Orders => _orders;
-    public List<DeliveryDriver> Drivers => _drivers;
-    public List<Customer> Customers => _customers;
+    // Return thread-safe lists that can be enumerated safely
+    public List<Restaurant> Restaurants
+    {
+        get
+        {
+            _restaurantLock.EnterReadLock();
+            try
+            {
+                return _restaurants.ToList();
+            }
+            finally
+            {
+                _restaurantLock.ExitReadLock();
+            }
+        }
+    }
+    
+    public List<Order> Orders
+    {
+        get
+        {
+            _orderLock.EnterReadLock();
+            try
+            {
+                return _orders.ToList();
+            }
+            finally
+            {
+                _orderLock.ExitReadLock();
+            }
+        }
+    }
+    
+    public List<DeliveryDriver> Drivers
+    {
+        get
+        {
+            _driverLock.EnterReadLock();
+            try
+            {
+                return _drivers.ToList();
+            }
+            finally
+            {
+                _driverLock.ExitReadLock();
+            }
+        }
+    }
+    
+    public List<Customer> Customers
+    {
+        get
+        {
+            _customerLock.EnterReadLock();
+            try
+            {
+                return _customers.ToList();
+            }
+            finally
+            {
+                _customerLock.ExitReadLock();
+            }
+        }
+    }
+    
+    // Thread-safe add methods for write operations
+    public void AddOrder(Order order)
+    {
+        _orderLock.EnterWriteLock();
+        try
+        {
+            _orders.Add(order);
+        }
+        finally
+        {
+            _orderLock.ExitWriteLock();
+        }
+    }
+    
+    public void AddCustomer(Customer customer)
+    {
+        _customerLock.EnterWriteLock();
+        try
+        {
+            _customers.Add(customer);
+        }
+        finally
+        {
+            _customerLock.ExitWriteLock();
+        }
+    }
+    
+    public void AddRestaurant(Restaurant restaurant)
+    {
+        _restaurantLock.EnterWriteLock();
+        try
+        {
+            _restaurants.Add(restaurant);
+        }
+        finally
+        {
+            _restaurantLock.ExitWriteLock();
+        }
+    }
+    
+    public void AddDriver(DeliveryDriver driver)
+    {
+        _driverLock.EnterWriteLock();
+        try
+        {
+            _drivers.Add(driver);
+        }
+        finally
+        {
+            _driverLock.ExitWriteLock();
+        }
+    }
+    
+    // Thread-safe update methods
+    public Restaurant? GetRestaurant(string id)
+    {
+        _restaurantLock.EnterReadLock();
+        try
+        {
+            return _restaurants.FirstOrDefault(r => r.Id == id);
+        }
+        finally
+        {
+            _restaurantLock.ExitReadLock();
+        }
+    }
+    
+    public Order? GetOrder(string id)
+    {
+        _orderLock.EnterReadLock();
+        try
+        {
+            return _orders.FirstOrDefault(o => o.Id == id);
+        }
+        finally
+        {
+            _orderLock.ExitReadLock();
+        }
+    }
+    
+    public Customer? GetCustomer(string id)
+    {
+        _customerLock.EnterReadLock();
+        try
+        {
+            return _customers.FirstOrDefault(c => c.Id == id);
+        }
+        finally
+        {
+            _customerLock.ExitReadLock();
+        }
+    }
+    
+    public DeliveryDriver? GetDriver(string id)
+    {
+        _driverLock.EnterReadLock();
+        try
+        {
+            return _drivers.FirstOrDefault(d => d.Id == id);
+        }
+        finally
+        {
+            _driverLock.ExitReadLock();
+        }
+    }
     
     private void InitializeData()
     {
-        _restaurants.AddRange(new[]
+        // Initialize data using thread-safe operations
+        var restaurants = new[]
         {
             new Restaurant
             {
@@ -158,9 +333,14 @@ public class DataStore
                     }
                 }
             }
-        });
+        };
         
-        _drivers.AddRange(new[]
+        foreach (var restaurant in restaurants)
+        {
+            AddRestaurant(restaurant);
+        }
+        
+        var drivers = new[]
         {
             new DeliveryDriver
             {
@@ -195,9 +375,14 @@ public class DataStore
                 CompletedDeliveries = 890,
                 CurrentLocation = new GeoLocation { Latitude = 37.7849, Longitude = -122.4094 }
             }
-        });
+        };
         
-        _customers.AddRange(new[]
+        foreach (var driver in drivers)
+        {
+            AddDriver(driver);
+        }
+        
+        var customers = new[]
         {
             new Customer
             {
@@ -224,6 +409,20 @@ public class DataStore
                     SpentThisMonth = 125.50m
                 }
             }
-        });
+        };
+        
+        foreach (var customer in customers)
+        {
+            AddCustomer(customer);
+        }
+    }
+    
+    // Cleanup method for disposing locks
+    public void Dispose()
+    {
+        _restaurantLock?.Dispose();
+        _orderLock?.Dispose();
+        _driverLock?.Dispose();
+        _customerLock?.Dispose();
     }
 }

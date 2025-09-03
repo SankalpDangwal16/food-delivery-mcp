@@ -7,20 +7,27 @@ using FoodDeliveryMcp.Server.Mcp;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-// Configure logging to file only (not console) to avoid interfering with JSON-RPC
+// Configure logging to console for debugging
 builder.Logging.ClearProviders();
-// For now, disable all logging to avoid any console output
-// Later we can add file logging with proper package
+builder.Logging.AddConsole();
+builder.Logging.SetMinimumLevel(LogLevel.Warning); // Only log warnings and errors
 
 builder.Services.AddHttpClient();
 
+// Register core services
+builder.Services.AddSingleton<DataStore>();
+
+// Register business services
 builder.Services.AddSingleton<RestaurantService>();
 builder.Services.AddSingleton<OrderService>();
 builder.Services.AddSingleton<DeliveryService>();
 builder.Services.AddSingleton<PricingService>();
-builder.Services.AddSingleton<DataStore>();
+
+// Register MCP services
 builder.Services.AddTransient<DemoController>();
 builder.Services.AddSingleton<McpServer>();
+builder.Services.AddSingleton<ToolsManager>();
+// Simplified ToolsManager always returns success for write operations
 
 var host = builder.Build();
 

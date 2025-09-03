@@ -34,6 +34,7 @@ public class LoyaltyProgram
     public decimal SpentThisMonth { get; set; }
     public List<Reward> AvailableRewards { get; set; } = new();
     public List<string> RedeemedRewardIds { get; set; } = new();
+    public DateTime LastResetDate { get; set; } = DateTime.UtcNow;
 }
 
 public class Reward
