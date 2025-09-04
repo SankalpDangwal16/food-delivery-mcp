@@ -1,4 +1,4 @@
-namespace FoodDeliveryMcp.Server.Models;
+namespace FoodDeliveryMcp.Server.Models.Restaurants;
 
 public class MenuItem
 {
@@ -12,14 +12,4 @@ public class MenuItem
     public int PreparationTimeMinutes { get; set; }
     public NutritionalInfo? Nutrition { get; set; }
     public List<string> Allergens { get; set; } = new();
-}
-
-public class NutritionalInfo
-{
-    public int Calories { get; set; }
-    public double ProteinGrams { get; set; }
-    public double CarbsGrams { get; set; }
-    public double FatGrams { get; set; }
-    public double FiberGrams { get; set; }
-    public double SodiumMg { get; set; }
 }

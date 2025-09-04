@@ -1,4 +1,6 @@
-namespace FoodDeliveryMcp.Server.Models;
+using FoodDeliveryMcp.Server.Models.Common;
+
+namespace FoodDeliveryMcp.Server.Models.Delivery;
 
 public class DeliveryDriver
 {
@@ -14,24 +16,4 @@ public class DeliveryDriver
     public List<string> CurrentOrderIds { get; set; } = new();
     public DateTime? LastActiveTime { get; set; }
     public DriverStats Stats { get; set; } = new();
-}
-
-public enum DriverStatus
-{
-    Offline,
-    Available,
-    Busy,
-    ReturningToBase,
-    OnBreak
-}
-
-public class DriverStats
-{
-    public double AverageDeliveryTimeMinutes { get; set; }
-    public double AverageRating { get; set; }
-    public int TotalDeliveries { get; set; }
-    public int DeliveriesToday { get; set; }
-    public decimal EarningsToday { get; set; }
-    public double AcceptanceRate { get; set; }
-    public DateTime LastResetDate { get; set; } = DateTime.UtcNow;
 }

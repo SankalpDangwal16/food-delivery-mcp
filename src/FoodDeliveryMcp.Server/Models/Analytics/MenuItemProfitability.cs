@@ -1,4 +1,4 @@
-using FoodDeliveryMcp.Server.Models;
+using FoodDeliveryMcp.Server.Models.Restaurants;
 
 namespace FoodDeliveryMcp.Server.Models.Analytics;
 

@@ -1,6 +1,10 @@
 using System.ComponentModel;
 using System.Text.Json;
-using FoodDeliveryMcp.Server.Models;
+using FoodDeliveryMcp.Server.Models.Common;
+using FoodDeliveryMcp.Server.Models.Customers;
+using FoodDeliveryMcp.Server.Models.Delivery;
+using FoodDeliveryMcp.Server.Models.Orders;
+using FoodDeliveryMcp.Server.Models.Restaurants;
 using FoodDeliveryMcp.Server.Services;
 
 namespace FoodDeliveryMcp.Server.Controllers;

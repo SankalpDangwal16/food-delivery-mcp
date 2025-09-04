@@ -1,119 +1,78 @@
-# Junior Challenge: Restaurant Menu Management System 🟢
+# Junior Challenge: Secret Menu System 🔒
 
 ## Challenge Overview
 **Duration**: 2-3 hours  
 **Level**: Junior Developer  
-**Focus**: MCP Tool Development in C#
+**Focus**: MCP Tool Development with Time-Based Features in C#
 
-Welcome! In this challenge, you'll build a Menu Management System using the Model Context Protocol (MCP). This tests your understanding of how MCP tools work and your C# programming skills.
+Welcome! In this challenge, you'll build a Secret Menu System using the Model Context Protocol (MCP). This tests your understanding of timezone handling, time-based access control, and creative problem-solving in C#.
 
 ## Background
-The Food Delivery platform needs better tools for restaurants to manage their menus. Currently, restaurants struggle with:
-- Bulk price updates during inflation
-- Finding items that meet dietary restrictions
-- Generating attractive daily specials
-- Understanding menu performance
+The Food Delivery platform wants to create excitement with "Secret Menus" - exclusive items only available during a special time window. These hidden menus appear only between **3:00 PM - 4:00 PM Melbourne time (AEDT/AEST)** each day, creating a sense of exclusivity and urgency.
 
-Your task is to create MCP tools that solve these problems.
+Your task is to implement an MCP tool that manages these secret menus with proper time validation and creative menu items.
 
 ## What You'll Build
 
-### Core Tools (Required)
+### Core Tool (Required)
 
-#### 1. `menu_bulk_update` Tool
-Update prices for multiple menu items at once.
+#### `secret_menu_get` Tool
+Retrieve a restaurant's secret menu during the exclusive time window.
 
 **Parameters**:
-- `restaurantId`: string (required)
-- `category`: string (optional, e.g., "Appetizers", "Mains")
-- `updateType`: "percentage" | "fixed"
-- `updateValue`: decimal (e.g., 10 for 10% or $10)
-- `reason`: string (for audit trail)
+- `restaurantId`: string (required) - The restaurant to get the secret menu for
+
+**Time Window**: 
+- Only accessible between 3:00 PM - 4:00 PM Melbourne time
+- Must handle both AEDT (UTC+11) and AEST (UTC+10) correctly
 
 **Example Usage**:
 ```json
 {
-  "restaurantId": "rest_001",
-  "category": "Appetizers",
-  "updateType": "percentage",
-  "updateValue": 10,
-  "reason": "Annual inflation adjustment"
+  "restaurantId": "rest_001"
 }
 ```
 
-**Expected Output**:
+**Expected Output (Within Time Window)**:
 ```json
 {
-  "updatedCount": 5,
-  "updates": [
+  "success": true,
+  "restaurantName": "Mario's Italian",
+  "secretMenuAvailable": true,
+  "currentMelbourneTime": "2024-03-15T15:30:00+11:00",
+  "secretItems": [
     {
-      "itemId": "item_001",
-      "itemName": "Spring Rolls",
-      "oldPrice": 8.99,
-      "newPrice": 9.89
+      "id": "secret_001",
+      "name": "The Godfather Burger",
+      "description": "A burger so good, it's an offer you can't refuse",
+      "price": 19.99,
+      "tags": ["exclusive", "secret", "limited"],
+      "mysteryIngredient": "???",
+      "availableQuantity": 10
+    },
+    {
+      "id": "secret_002",
+      "name": "Midnight Sun Pasta",
+      "description": "Black squid ink pasta with golden truffle sauce",
+      "price": 24.99,
+      "tags": ["exclusive", "secret", "vegetarian"],
+      "mysteryIngredient": "???",
+      "availableQuantity": 5
     }
   ],
-  "totalPriceIncrease": 4.50
+  "nextAvailableTime": "Tomorrow at 3:00 PM Melbourne time"
 }
 ```
 
-#### 2. `menu_dietary_filter` Tool
-Find menu items matching specific dietary requirements.
-
-**Parameters**:
-- `restaurantId`: string (required)
-- `dietaryRestrictions`: string[] (e.g., ["vegan", "gluten-free"])
-- `maxPrice`: decimal (optional)
-- `sortBy`: "price" | "popularity" | "name"
-
-**Example Usage**:
+**Expected Output (Outside Time Window)**:
 ```json
 {
-  "restaurantId": "rest_001",
-  "dietaryRestrictions": ["vegan", "gluten-free"],
-  "maxPrice": 25.00,
-  "sortBy": "price"
-}
-```
-
-#### 3. `menu_special_generator` Tool
-Automatically generate daily special recommendations.
-
-**Parameters**:
-- `restaurantId`: string (required)
-- `strategy`: "promote_slow_movers" | "maximize_profit" | "seasonal"
-- `numberOfSpecials`: int (1-5)
-- `discountPercentage`: decimal (5-30)
-
-**Expected Behavior**:
-- For "promote_slow_movers": Select least ordered items
-- For "maximize_profit": Select high-margin items
-- For "seasonal": Select items with seasonal tags
-
-#### 4. `menu_analytics` Tool
-Provide insights about the menu.
-
-**Parameters**:
-- `restaurantId`: string (required)
-- `analysisType`: "price_summary" | "category_breakdown" | "preparation_analysis"
-
-**Expected Output for "price_summary"**:
-```json
-{
-  "averagePrice": 15.99,
-  "mostExpensive": {
-    "name": "Ribeye Steak",
-    "price": 45.99
-  },
-  "leastExpensive": {
-    "name": "Side Salad",
-    "price": 4.99
-  },
-  "priceByCategory": {
-    "Appetizers": 8.50,
-    "Mains": 22.00,
-    "Desserts": 7.25
-  }
+  "success": false,
+  "secretMenuAvailable": false,
+  "currentMelbourneTime": "2024-03-15T14:59:00+11:00",
+  "message": "The secret menu is only available between 3:00 PM - 4:00 PM Melbourne time",
+  "nextAvailableTime": "Today at 3:00 PM Melbourne time",
+  "timeUntilAvailable": "1 minute"
 }
 ```
 
@@ -124,58 +83,166 @@ Create these files:
 ```
 src/FoodDeliveryMcp.Server/
 ├── Tools/
-│   └── MenuManagerTool.cs          # Your main tool implementation
+│   └── SecretMenuTool.cs            # Your main tool implementation
 ├── Services/
-│   └── MenuAnalyticsService.cs     # Business logic service
+│   └── SecretMenuService.cs         # Business logic for secret menus
 └── Models/
-    └── MenuManagementModels.cs     # DTOs and response models (if needed)
+    └── SecretMenu/
+        └── SecretMenuItem.cs         # Model for secret menu items
 ```
 
-### 2. Validation Requirements
-- All restaurant IDs must exist
-- Price updates cannot make items negative
-- Discount percentages must be between 5% and 30%
-- Category names should be validated against existing categories
-- Dietary restrictions should use predefined tags
+### 2. Data Storage Considerations
+**Important**: This system is **stateless with in-memory storage only** (no database).
 
-### 3. Error Handling
-Implement proper error responses:
+You need to decide:
+- **Where to store secret menu items?**
+  - Option A: Add to `DataStore` class with other collections
+  - Option B: Generate dynamically on each request
+  - Option C: Store within existing `Restaurant` model
+  - Option D: Create separate in-memory cache in your service
+
+- **Implications of no persistence:**
+  - Server restart = all data resets
+  - "Limited quantity" tracking is temporary
+  - Consider if secret items should be consistent or random
+
+Think about trade-offs between simplicity and functionality!
+
+### 3. Time Handling Requirements
+- **Must use Melbourne timezone** (Australia/Melbourne)
+- Handle daylight saving transitions correctly
+- Display times in user-friendly format
+- Calculate "time until available" accurately
+- Use `TimeZoneInfo` or `NodaTime` for timezone conversions
+
+### 4. Creative Freedom
+You have complete creative freedom for:
+- Secret menu item names and descriptions
+- Pricing strategies
+- Mystery ingredients
+- Item themes (can be restaurant-specific)
+- Limited quantity mechanics
+- Special tags or categories
+
+### 5. Validation Requirements
+- Restaurant ID must exist
+- Time validation must be precise to the minute
+- Handle timezone conversion errors gracefully
+- Validate that secret items don't conflict with regular menu
+
+### 6. Unit Test Requirements (Mandatory)
+Create comprehensive unit tests covering:
+
 ```csharp
-if (restaurant == null)
+// SecretMenuToolTests.cs
+[TestClass]
+public class SecretMenuToolTests
 {
-    return new ToolResult
+    [TestMethod]
+    public void GetSecretMenu_WithinTimeWindow_ReturnsMenu()
     {
-        Error = "Restaurant not found",
-        ErrorCode = "RESTAURANT_NOT_FOUND"
-    };
+        // Test that menu is returned during 3-4 PM Melbourne time
+    }
+
+    [TestMethod]
+    public void GetSecretMenu_OutsideTimeWindow_ReturnsError()
+    {
+        // Test that appropriate error is returned outside hours
+    }
+
+    [TestMethod]
+    public void GetSecretMenu_AtExactBoundaries_HandlesCorrectly()
+    {
+        // Test 3:00:00 PM (should work) and 4:00:00 PM (should not)
+    }
+
+    [TestMethod]
+    public void GetSecretMenu_InvalidRestaurant_ReturnsError()
+    {
+        // Test with non-existent restaurant ID
+    }
+
+    [TestMethod]
+    public void GetSecretMenu_DaylightSavingTransition_HandlesCorrectly()
+    {
+        // Test during DST transitions
+    }
 }
 ```
 
-### 4. Business Rules
-- Price changes should be rounded to 2 decimal places
-- Special discounts should not reduce price below cost (if cost data available)
-- Bulk updates should be transactional (all succeed or all fail)
-- Generate audit logs for price changes
+### 7. Business Rules
+- Each restaurant should have 2-5 unique secret items
+- Secret items should be significantly different from regular menu
+- Prices can be premium (but reasonable)
+- Include fun, creative descriptions
+- Consider adding "limited quantity" mechanics
+
+## Implementation Tips
+
+### Data Storage Decision Guide
+```csharp
+// Option A: Extend DataStore (Most structured)
+public class DataStore {
+    private readonly ConcurrentBag<SecretMenuItem> _secretMenus = new();
+    // Add getter, initialization, etc.
+}
+
+// Option B: Dynamic generation (Most stateless)
+public SecretMenuItem[] GenerateSecretMenu(string restaurantId) {
+    var random = new Random(restaurantId.GetHashCode());
+    // Generate consistent items based on restaurant ID seed
+}
+
+// Option C: Extend Restaurant model (Simplest)
+public class Restaurant {
+    public List<SecretMenuItem> SecretMenu { get; set; } = new();
+}
+```
+
+### Melbourne Time Handling
+```csharp
+// Example: Getting current Melbourne time
+var melbourneZone = TimeZoneInfo.FindSystemTimeZoneById("AUS Eastern Standard Time");
+var melbourneTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, melbourneZone);
+
+// Check if within secret menu hours
+var isAvailable = melbourneTime.Hour == 15; // 3 PM hour
+```
+
+### Secret Menu Item Structure
+```csharp
+public class SecretMenuItem : MenuItem
+{
+    public string MysteryIngredient { get; set; } = "???";
+    public int AvailableQuantity { get; set; }
+    public DateTime LastAvailable { get; set; }
+    public string SpecialStory { get; set; } // Fun backstory about the dish
+}
+```
 
 ## Evaluation Criteria
 
 ### Must Have (70%)
-- [ ] All 4 tools implemented and working
-- [ ] Proper input validation
-- [ ] Error handling for edge cases
-- [ ] Clean, readable C# code
-- [ ] Follows SOLID principles
+- [ ] `secret_menu_get` tool implemented and working
+- [ ] Correct Melbourne timezone handling
+- [ ] Time window validation (3-4 PM only)
+- [ ] Creative secret menu items (minimum 2 per restaurant)
+- [ ] At least 5 comprehensive unit tests
+- [ ] Proper error handling and validation
 
 ### Should Have (20%)
-- [ ] Unit tests (minimum 5 test cases)
-- [ ] Efficient LINQ queries
-- [ ] Proper async/await usage
-- [ ] Documentation comments
+- [ ] User-friendly time displays
+- [ ] "Next available time" calculation
+- [ ] Creative and engaging item descriptions
+- [ ] Restaurant-specific themed items
+- [ ] Clean, well-documented code
 
 ### Nice to Have (10%)
-- [ ] Caching strategy
-- [ ] Performance optimization
-- [ ] Additional creative features
+- [ ] Limited quantity tracking
+- [ ] Special effects or ASCII art in responses
+- [ ] Dynamic pricing based on demand
+- [ ] Secret menu history/analytics
+- [ ] Easter eggs in descriptions
 
 ## Getting Started
 
@@ -186,124 +253,84 @@ git clone [repository-url]
 cd food-delivery-mcp
 
 # Create your working branch
-git checkout -b junior-challenge-[your-name]
+git checkout -b junior-challenge-secret-menu-[your-name]
 ```
 
 ### Step 2: Understand the Existing Code
 Review these key files:
-- `Models/MenuItem.cs` - Menu item structure
-- `Models/Restaurant.cs` - Restaurant structure
+- `Models/Restaurants/MenuItem.cs` - Base menu item structure
+- `Models/Restaurants/Restaurant.cs` - Restaurant structure
 - `Services/RestaurantService.cs` - Existing restaurant operations
 - `Services/DataStore.cs` - In-memory data storage
 
 ### Step 3: Implement Your Solution
-1. Start with the simplest tool (`menu_analytics`)
-2. Test each tool individually
-3. Add validation and error handling
-4. Write unit tests
-5. Document your code
+1. Create the `SecretMenuItem` model
+2. Implement timezone handling logic
+3. Create creative secret menu items
+4. Build the `secret_menu_get` tool
+5. Write comprehensive unit tests
+6. Test edge cases (boundaries, DST, etc.)
 
 ### Step 4: Test Your Implementation
-Use the MCP client to test your tools:
 ```csharp
-// Example test in Program.cs
-var result = await menuManager.ExecuteTool("menu_bulk_update", new
+// Manual test example
+var result = await secretMenuTool.ExecuteTool("secret_menu_get", new
 {
-    restaurantId = "rest_001",
-    category = "Appetizers",
-    updateType = "percentage",
-    updateValue = 10,
-    reason = "Test update"
+    restaurantId = "rest_001"
 });
+
+// Should return secret menu if between 3-4 PM Melbourne time
+// Should return friendly error message otherwise
 ```
 
-## Sample Data Structure
+## Creative Inspiration
 
-You'll work with these existing models:
-```csharp
-public class MenuItem
-{
-    public string Id { get; set; }
-    public string Name { get; set; }
-    public string Description { get; set; }
-    public decimal Price { get; set; }
-    public string Category { get; set; }
-    public bool IsAvailable { get; set; }
-    public List<string> Tags { get; set; }  // e.g., ["vegan", "spicy"]
-    public int PreparationTimeMinutes { get; set; }
-    public List<string> Allergens { get; set; }
-}
+### Theme Ideas for Secret Menus
+- **Italian Restaurant**: Mafia-themed items ("The Godfather Burger", "Witness Protection Pizza")
+- **Japanese Restaurant**: Anime-inspired dishes ("Dragon Roll Z", "Studio Ghibli Ramen")
+- **Mexican Restaurant**: Lucha Libre items ("El Santo's Secret Tacos", "Masked Burrito")
+- **Burger Joint**: Conspiracy theory burgers ("Area 51 Burger", "Illuminati Fries")
 
-public class Restaurant
-{
-    public string Id { get; set; }
-    public string Name { get; set; }
-    public List<MenuItem> Menu { get; set; }
-    // ... other properties
-}
-```
-
-## Tips for Success
-
-### Do's ✅
-- Start simple, then add complexity
-- Use LINQ for data manipulation
-- Validate inputs early
-- Return meaningful error messages
-- Follow C# naming conventions
-- Use dependency injection
-
-### Don'ts ❌
-- Don't modify existing service interfaces
-- Don't use reflection unnecessarily
-- Don't ignore null checks
-- Don't hardcode values
-- Don't skip error handling
-
-## Bonus Challenges (If Time Permits)
-
-### Level 1: Menu Combinations
-Create a tool that suggests combo meals based on popular item pairings.
-
-### Level 2: Smart Pricing
-Implement dynamic pricing based on time of day and demand.
-
-### Level 3: Nutritional Analysis
-Add nutritional filtering and health score calculations.
+### Mystery Ingredient Ideas
+- "Chef's grandmother's secret spice blend"
+- "Sauce aged in whiskey barrels"
+- "Herb grown only in our rooftop garden"
+- "Spice blend from a lost civilization"
 
 ## Submission Checklist
 
 Before submitting, ensure:
-- [ ] All required tools are implemented
-- [ ] Code compiles without warnings
+- [ ] `secret_menu_get` tool works correctly
+- [ ] Melbourne time validation is accurate
 - [ ] At least 5 unit tests pass
-- [ ] README updated with setup instructions
+- [ ] Secret items are creative and engaging
+- [ ] Code handles edge cases gracefully
+- [ ] Time window (3-4 PM) is enforced
 - [ ] Code follows C# conventions
-- [ ] No sensitive data in code
-- [ ] Commit messages are descriptive
+- [ ] No hardcoded times (use proper timezone conversion)
 
 ## Questions to Consider
 
 As you work, think about:
-1. How does MCP make this system more flexible than a traditional API?
-2. What validation is most important for data integrity?
-3. How would you scale this for thousands of restaurants?
-4. What caching strategy would improve performance?
-5. How would you handle concurrent menu updates?
+1. How would you handle customers in different timezones viewing the menu?
+2. What makes a secret menu item feel special and exclusive?
+3. How would you prevent abuse of the time-limited system?
+4. What analytics would be useful for restaurant owners?
+5. How would you scale this for global restaurants with local secret menu times?
 
 ## Resources
 
+- [TimeZoneInfo Documentation](https://docs.microsoft.com/en-us/dotnet/api/system.timezoneinfo)
+- [NodaTime Library](https://nodatime.org/) (optional, for advanced timezone handling)
 - [MCP Documentation](https://modelcontextprotocol.io)
-- [C# LINQ Reference](https://docs.microsoft.com/en-us/dotnet/csharp/linq/)
-- [Async/Await Best Practices](https://docs.microsoft.com/en-us/dotnet/csharp/async)
-- Existing codebase in `src/FoodDeliveryMcp.Server/`
+- [C# Unit Testing with MSTest](https://docs.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mstest)
 
 ## Need Help?
 
 If you get stuck:
-1. Review the existing `RestaurantService.cs` for patterns
-2. Check the error messages carefully
-3. Use the debugger to step through your code
-4. Remember: simple working code is better than complex broken code
+1. Start with hardcoded secret items, then add creativity
+2. Test timezone logic separately first
+3. Use debugging to verify Melbourne time calculations
+4. Remember: creative and fun is better than complex
 
-Good luck! We're excited to see your solution. 🚀
+Good luck! Make those secret menus memorable! 🎭🍔🎯
