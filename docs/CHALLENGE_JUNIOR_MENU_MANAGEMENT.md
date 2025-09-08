@@ -100,31 +100,6 @@ You have complete creative freedom for:
 - Include fun, creative descriptions
 - Consider adding "limited quantity" mechanics
 
-<!-- INTERNAL EVALUATION CRITERIA
-## Evaluation Criteria
-
-### Must Have (70%)
-- [ ] `secret_menu_get` tool implemented and working
-- [ ] Correct Melbourne timezone handling
-- [ ] Time window validation (3-4 PM only)
-- [ ] Creative secret menu items (minimum 2 per restaurant)
-- [ ] At least 5 comprehensive unit tests
-- [ ] Proper error handling and validation
-
-### Should Have (20%)
-- [ ] User-friendly time displays
-- [ ] "Next available time" calculation
-- [ ] Creative and engaging item descriptions
-- [ ] Restaurant-specific themed items
-- [ ] Clean, well-documented code
-
-### Nice to Have (10%)
-- [ ] Limited quantity tracking
-- [ ] Special effects or ASCII art in responses
-- [ ] Dynamic pricing based on demand
-- [ ] Secret menu history/analytics
-- [ ] Easter eggs in descriptions
-END INTERNAL EVALUATION CRITERIA -->
 
 ## Creative Inspiration
 
