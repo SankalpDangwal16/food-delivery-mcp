@@ -26,7 +26,7 @@ public class McpServer
         PricingService pricingService,
         DataStore dataStore,
 
-        // Added this line ------------------------------------------------
+        // Added MenuManagerTool ------------------------------------------------
         MenuManagerTool menuManagerTool)
     {
         _logger = logger;
@@ -36,7 +36,7 @@ public class McpServer
             deliveryService,
             pricingService,
             dataStore,
-        // Added this lin-----------------------------------------------------------------------------------
+        // Added menuManagerTool-----------------------------------------------------------------------------------
             menuManagerTool,
             loggerFactory.CreateLogger<ToolsManager>());
         //---------------------------------------------------------------------------------------------------------------------------------
@@ -303,7 +303,15 @@ public class McpServer
             }
         };
     }
-    //Sankalp added this------------------------------------------------------------------------------------------------------------------
+    // <summary>-------------------------------------------------------------------------------------------
+    // Handles an incoming JSON message by processing it through the MCP request pipeline.
+    // 
+    // <param name="json">The raw JSON request payload to process.</param>
+    // <returns>
+    // A serialized JSON response string.  
+    // Returns <c>string.Empty</c> if the request represents a notification  
+    // (notifications do not generate responses).
+    // </summary>------------------------------------------------------------------------------------------------------------------
     public async Task<string> HandleMessageAsync(string json)
     {
         var response = await ProcessRequestAsync(json);

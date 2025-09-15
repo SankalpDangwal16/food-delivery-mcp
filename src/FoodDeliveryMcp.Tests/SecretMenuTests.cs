@@ -38,15 +38,15 @@ namespace FoodDeliveryMcp.Tests
 
             var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 
-            // ✅ Analytics service
+            // Analytics service
             var analyticsLogger = loggerFactory.CreateLogger<MenuAnalyticsService>();
             var analyticsService = new MenuAnalyticsService(_dataStore, analyticsLogger);
 
-            // ✅ Menu manager tool
+            // Menu manager tool
             var menuLogger = loggerFactory.CreateLogger<MenuManagerTool>();
             _menuManagerTool = new MenuManagerTool(_restaurantService, analyticsService, menuLogger);
 
-            // ✅ ToolsManager (with minimal fake dependencies for test)
+            // ToolsManager (with minimal fake dependencies for test)
             var toolsLogger = loggerFactory.CreateLogger<ToolsManager>();
             _toolsManager = new ToolsManager(
                 _restaurantService,
@@ -60,7 +60,7 @@ namespace FoodDeliveryMcp.Tests
         }
 
         /// <summary>
-        /// ❌ Secret menu should be blocked outside the time window.
+        /// Secret menu should be blocked outside the time window.
         /// </summary>
         [Theory]
         [InlineData("rest-1")]
@@ -81,7 +81,7 @@ namespace FoodDeliveryMcp.Tests
         }
 
         /// <summary>
-        /// ✅ Secret menu should be available inside the time window (3–4PM Melbourne).
+        /// Secret menu should be available inside the time window (3–4PM Melbourne).
         /// </summary>
         [Theory]
         [InlineData("rest-1")]
@@ -103,7 +103,7 @@ namespace FoodDeliveryMcp.Tests
         }
 
         /// <summary>
-        /// ✅ Secret menu should always work with debug bypass.
+        /// Secret menu should always work with debug bypass.
         /// </summary>
         [Theory]
         [InlineData("rest-1")]
@@ -135,7 +135,7 @@ namespace FoodDeliveryMcp.Tests
         // -------------------------------------------------------------------------------------
 
         /// <summary>
-        /// ❌ Edge case: 1 minute before opening (should fail).
+        /// Edge case: 1 minute before opening (should fail).
         /// </summary>
         [Theory]
         [InlineData("rest-1")]
@@ -156,7 +156,7 @@ namespace FoodDeliveryMcp.Tests
         }
 
         /// <summary>
-        /// ✅ Edge case: Exactly at opening (should succeed).
+        /// Edge case: Exactly at opening (should succeed).
         /// </summary>
         [Theory]
         [InlineData("rest-1")]
@@ -177,7 +177,7 @@ namespace FoodDeliveryMcp.Tests
         }
 
         /// <summary>
-        /// ❌ Edge case: 1 minute after closing (should fail).
+        /// Edge case: 1 minute after closing (should fail).
         /// </summary>
         [Theory]
         [InlineData("rest-1")]
@@ -198,7 +198,7 @@ namespace FoodDeliveryMcp.Tests
         }
 
         /// <summary>
-        /// ✅ Batch request: Multiple restaurants in one call.
+        /// Batch request: Multiple restaurants in one call.
         /// Verifies that looping batch returns a result per restaurant.
         /// </summary>
         [Fact]
@@ -218,13 +218,13 @@ namespace FoodDeliveryMcp.Tests
                 results.Add(await _menuManagerTool.GetSecretMenu(request));
             }
 
-            // ✅ Assertions
+            // Assertions
             Assert.Equal(3, results.Count); // One result per restaurant
             Assert.All(results, r => Assert.True(r.Success)); // All should succeed
         }
 
         /// <summary>
-        /// ✅ Direct batch test: calls ToolsManager.ExecuteToolAsync in batch mode
+        /// Direct batch test: calls ToolsManager.ExecuteToolAsync in batch mode
         /// Verifies multiple secret menu requests return results.
         /// </summary>
         [Fact]

@@ -526,7 +526,7 @@ public class MenuManagerTool
         public string RecommendationReason { get; set; } = string.Empty;
     }
     /// <summary>
-    /// Added new class  SecretMenuGetrequest --- Sankalp---------------------------------------------------------------------------
+    /// Added new class  SecretMenuGetrequest ------------------------------------------------------------------------------
     /// </summary>
     public class SecretMenuGetRequest
     {
