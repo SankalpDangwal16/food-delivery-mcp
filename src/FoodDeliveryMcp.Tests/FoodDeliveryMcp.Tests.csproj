@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +22,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FoodDeliveryMcp.Server\FoodDeliveryMcp.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="SecretMenuTests.cs" />
   </ItemGroup>
 
 </Project>

@@ -4,13 +4,21 @@ using Microsoft.Extensions.Logging;
 using FoodDeliveryMcp.Server.Services;
 using FoodDeliveryMcp.Server.Controllers;
 using FoodDeliveryMcp.Server.Mcp;
+using FoodDeliveryMcp.Server.Tools;
 
 var builder = Host.CreateApplicationBuilder(args);
+
+// Keep console logging
+builder.Logging.AddConsole();
+
+// Add file logging (writes to logs.txt in project root)
+//builder.Logging.AddFile("logs/food-delivery-mcp.log");
 
 // Configure logging to console for debugging
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.SetMinimumLevel(LogLevel.Warning); // Only log warnings and errors
+//uilder.Logging.SetMinimumLevel(LogLevel.Information);
 
 builder.Services.AddHttpClient();
 
@@ -27,6 +35,10 @@ builder.Services.AddSingleton<PricingService>();
 builder.Services.AddTransient<DemoController>();
 builder.Services.AddSingleton<McpServer>();
 builder.Services.AddSingleton<ToolsManager>();
+
+// Register custom service for secret menu feature
+builder.Services.AddSingleton<MenuManagerTool>(); 
+builder.Services.AddSingleton<MenuAnalyticsService>(); 
 // Simplified ToolsManager always returns success for write operations
 
 var host = builder.Build();
@@ -41,4 +53,6 @@ Console.CancelKeyPress += (_, e) =>
 
 // Run the MCP server
 var mcpServer = host.Services.GetRequiredService<McpServer>();
+
+
 await mcpServer.RunAsync(cts.Token);

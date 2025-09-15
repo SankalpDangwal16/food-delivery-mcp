@@ -6,7 +6,12 @@ using FoodDeliveryMcp.Server.Models.Orders;
 using FoodDeliveryMcp.Server.Models.Restaurants;
 using FoodDeliveryMcp.Server.Services;
 
+// ADDED THESE TWO BY sANKALP
+using FoodDeliveryMcp.Server.Tools;
+using Microsoft.Extensions.Logging;
+
 namespace FoodDeliveryMcp.Server.Mcp;
+
 
 public class ToolsManager
 {
@@ -15,19 +20,36 @@ public class ToolsManager
     private readonly DeliveryService _deliveryService;
     private readonly PricingService _pricingService;
     private readonly DataStore _dataStore;
+    private readonly ILogger<ToolsManager> _logger;
 
+    // --------------------------------------------------------------------------------------------------------
+    // Instance of MenuManagerTool used for testing the secret menu
+    // functionality (GetSecretMenu). Provides access to the business
+    // logic that enforces the 3–4 PM Melbourne time window.
+    // --------------------------------------------------------------------------------------------------------
+    private readonly MenuManagerTool _menuManagerTool;
     public ToolsManager(
         RestaurantService restaurantService,
         OrderService orderService,
         DeliveryService deliveryService,
         PricingService pricingService,
-        DataStore dataStore)
+        DataStore dataStore,
+
+        // Inject custom tool handler for secret menu and menu operations------------------
+        MenuManagerTool menuManagerTool,
+
+        // Inject logger for error tracking and debug output--------------------------
+        ILogger<ToolsManager> logger)  
     {
         _restaurantService = restaurantService;
         _orderService = orderService;
         _deliveryService = deliveryService;
         _pricingService = pricingService;
         _dataStore = dataStore;
+
+         // Store reference to menu manager tool--------------------------
+        _menuManagerTool = menuManagerTool;  
+        _logger = logger;      
     }
 
     public List<Dictionary<string, object>> GetToolsList()
@@ -83,6 +105,32 @@ public class ToolsManager
                 },
                 new[] { "restaurantId", "name", "description", "price", "category" }),
             
+            //Sankalp Added the code.--------------------------------------------------------------------------------------------------------
+            CreateToolDefinition("secret_menu_get",
+                "Retrieve the secret menu for a restaurant (available only between 3–4 PM Melbourne time).",
+                new Dictionary<string, object>
+                {
+                    ["restaurantId"] = new Dictionary<string, object>
+                    {
+                        ["type"] = "string",
+                        ["description"] = "The unique ID of the restaurant"
+                    },
+                    ["debugBypassTime"] = new Dictionary<string, object>
+                    {
+                        ["type"] = "boolean",
+                        ["description"] = "Bypass the time restriction (for testing only)",
+                        ["default"] = false
+                    },
+                    ["testTimeUtc"] = new Dictionary<string, object>
+                    {
+                        ["type"] = "string",
+                        ["description"] = "Optional UTC datetime (ISO 8601) to simulate current time for DST testing"
+                    }
+                },
+                new[] { "restaurantId" }),
+
+            //-------------------------------------------------------------------------------------------------------------------------------------
+
             // Order Tools
             CreateToolDefinition("create_order",
                 "Create a new order",
@@ -245,45 +293,126 @@ public class ToolsManager
         };
     }
 
+    //----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------    
+    // <summary>
+    // Executes a registered MCP tool asynchronously.
+    // 
+    // Supports both single-tool execution and batch mode:
+    // - If argument is a single JSON object, it runs the requested tool directly.
+    // - If arguments is an array, each element must include:
+    //     • "tool"   → tool name to invoke
+    //     • "params" → optional JSON arguments
+    //   The method will then execute each tool in sequence and return a collection of results.
+    // 
+    // Errors from individual tool executions are caught and logged, but do not stop the batch.
+    // Each batch result includes:
+    //   { tool, success, result } on success
+    //   { tool, success, error } on failure
+
+    // 
+    // <param name="toolName">The name of the tool to execute.</param>
+    // <param name="arguments">Arguments for the tool, either as a JSON object (single) or array (batch).</param>
+    // <returns>
+    // An <see cref="object"/> containing either:
+    //   • The tool result (single mode), or
+    //   • A list of per-tool results (batch mode).
+    // <summary>
+    // ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
     public async Task<object> ExecuteToolAsync(string toolName, JsonElement? arguments)
+    // arguments is an array → batch mode---------------------------------------------------------------------------------------------------------------
     {
-        return toolName switch
+        if (arguments.HasValue && arguments.Value.ValueKind == JsonValueKind.Array)
+
+        // 🔹 Explicit batch support
         {
-            // Restaurant tools
-            "search_restaurants" => await HandleSearchRestaurants(arguments),
-            "get_restaurant_details" => await HandleGetRestaurantDetails(arguments),
-            "get_menu" => await HandleGetMenu(arguments),
-            "get_nearby_restaurants" => await HandleGetNearbyRestaurants(arguments),
-            "add_menu_item" => await HandleAddMenuItem(arguments),
-            
-            // Order tools
-            "create_order" => await HandleCreateOrder(arguments),
-            "get_order_status" => await HandleGetOrderStatus(arguments),
-            "update_order_status" => await HandleUpdateOrderStatus(arguments),
-            "get_customer_orders" => await HandleGetCustomerOrders(arguments),
-            
-            // Delivery tools
-            "find_optimal_driver" => await HandleFindOptimalDriver(arguments),
-            "assign_driver" => await HandleAssignDriver(arguments),
-            "get_driver_status" => await HandleGetDriverStatus(arguments),
-            "optimize_delivery_route" => await HandleOptimizeDeliveryRoute(arguments),
-            
-            // Pricing tools
-            "calculate_surge_price" => await HandleCalculateSurgePrice(arguments),
-            "apply_promo_code" => await HandleApplyPromoCode(arguments),
-            "calculate_delivery_fee" => await HandleCalculateDeliveryFee(arguments),
-            
-            _ => throw new NotImplementedException($"Tool {toolName} not implemented")
-        };
+            //-----------------------------------------------------------------------------------------------------------------------------------------    
+            var results = new List<object>();
+            foreach (var element in arguments.Value.EnumerateArray())
+            {
+                var innerTool = element.GetProperty("tool").GetString()
+                    ?? throw new ArgumentException("Tool name is required");
+
+                var args = element.TryGetProperty("params", out var p) ? p : (JsonElement?)null;
+
+                try
+                {
+                    var result = await ExecuteToolAsync(innerTool, args);
+                    results.Add(new { tool = innerTool, success = true, result });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error executing tool {Tool}", innerTool);
+                    results.Add(new { tool = innerTool, success = false, error = ex.Message });
+                }
+            }
+            return results;
+        }
+
+        try
+        {
+            var result = toolName switch
+            {
+                // Restaurant tools
+                "search_restaurants" => await HandleSearchRestaurants(arguments),
+                "get_restaurant_details" => await HandleGetRestaurantDetails(arguments),
+                "get_menu" => await HandleGetMenu(arguments),
+                "get_nearby_restaurants" => await HandleGetNearbyRestaurants(arguments),
+                "add_menu_item" => await HandleAddMenuItem(arguments),
+
+                // Sankalp added secret_menu_get
+                "secret_menu_get" => await HandleSecretMenuGet(arguments),
+                "food-delivery:secret_menu_get" => await HandleSecretMenuGet(arguments),
+
+                // Order tools
+                "create_order" => await HandleCreateOrder(arguments),
+                "get_order_status" => await HandleGetOrderStatus(arguments),
+                "update_order_status" => await HandleUpdateOrderStatus(arguments),
+                "get_customer_orders" => await HandleGetCustomerOrders(arguments),
+
+                // Delivery tools
+                "find_optimal_driver" => await HandleFindOptimalDriver(arguments),
+                "assign_driver" => await HandleAssignDriver(arguments),
+                "get_driver_status" => await HandleGetDriverStatus(arguments),
+                "optimize_delivery_route" => await HandleOptimizeDeliveryRoute(arguments),
+
+                // Pricing tools
+                "calculate_surge_price" => await HandleCalculateSurgePrice(arguments),
+                "apply_promo_code" => await HandleApplyPromoCode(arguments),
+                "calculate_delivery_fee" => await HandleCalculateDeliveryFee(arguments),
+
+                _ => throw new NotImplementedException($"Tool {toolName} not implemented")
+            };
+
+            // Only skip wrapping for secret menu tool
+            if (toolName.Contains("secret_menu_get"))
+                return result; // Already JSON-RPC format from HandleSecretMenuGet
+
+
+
+            // Always wrap success
+            return new { success = true, result };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error executing tool {Tool}", toolName);
+
+            if (toolName.Contains("secret_menu_get"))
+                return new { success = false, error = ex.Message };
+
+
+            // ✅ Always wrap failure
+            return new { success = false, error = ex.Message };
+        }
     }
 
-    // Restaurant tool handlers
+       
     private async Task<object> HandleSearchRestaurants(JsonElement? arguments)
     {
         var cuisine = arguments?.TryGetProperty("cuisine", out var c) == true ? c.GetString() : null;
         double? minRating = arguments?.TryGetProperty("minRating", out var r) == true ? (double?)r.GetDouble() : null;
         bool? isOpen = arguments?.TryGetProperty("isOpen", out var o) == true ? (bool?)o.GetBoolean() : null;
-        
+
         var restaurants = await _restaurantService.SearchRestaurantsAsync(cuisine, minRating, isOpen);
         return restaurants;
     }
@@ -346,6 +475,99 @@ public class ToolsManager
         return result ?? throw new ArgumentException("Failed to add menu item");
     }
 
+
+
+    //---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    // <summary>
+    // Handles the secret menu retrieval request by validating inputs, enforcing the 3–4 PM Melbourne time window, and returning a JSON-safe result.
+    // Executes the "secret_menu_get" tool, which is responsible for retrieving a restaurant’s secret menu.
+    // This method validates the input parameters, applies the 3–4 PM Melbourne time window logic,
+    // and then delegates the call to MenuManagerTool.GetSecretMenu().
+    // It always returns a ToolResult object to ensure the response is JSON-safe and consistent.
+    // The restaurantId parameter is mandatory and must be provided as a non-empty string.
+    // The debugBypassTime parameter is optional and may be supplied as either a boolean value or a string ("true"/"false").
+    // In case of invalid or missing arguments, or any unexpected failures, the method returns
+    // a ToolResult containing one of the error codes: MISSING_ARGUMENTS, INVALID_ARGUMENT, or SECRET_MENU_HANDLER_ERRORsummary.
+    // <summary>
+    // --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private async Task<object> HandleSecretMenuGet(JsonElement? arguments)
+    {
+        try
+        {
+            if (arguments is null)
+            {
+                return new MenuManagerTool.ToolResult
+                {
+                    Success = false,
+                    Error = "Arguments payload is required.",
+                    ErrorCode = "MISSING_ARGUMENTS"
+                };
+            }
+
+            // Required: restaurantId present AND non-empty
+            if (!arguments.Value.TryGetProperty("restaurantId", out var rIdProp))
+            {
+                return new MenuManagerTool.ToolResult
+                {
+                    Success = false,
+                    Error = "Missing required parameter: restaurantId",
+                    ErrorCode = "INVALID_ARGUMENT"
+                };
+            }
+
+            if (rIdProp.GetString() is not string restaurantId || string.IsNullOrWhiteSpace(restaurantId))
+            {
+                return new MenuManagerTool.ToolResult
+                {
+                    Success = false,
+                    Error = "restaurantId cannot be null or empty",
+                    ErrorCode = "INVALID_ARGUMENT"
+                };
+            }
+
+            // Optional: debugBypassTime (accepts bool or string "true"/"false")
+            var debugBypass =
+                (arguments.Value.TryGetProperty("debugBypassTime", out var d) && d.ValueKind == JsonValueKind.True)
+                || (arguments.Value.TryGetProperty("debugBypassTime", out d) && d.ValueKind == JsonValueKind.String
+                    && bool.TryParse(d.GetString(), out var parsedBool) && parsedBool);
+
+            // Optional: testTimeUtc
+            DateTime? testTimeUtc = null;
+            if (arguments.Value.TryGetProperty("testTimeUtc", out var t)
+                && DateTime.TryParse(t.GetString(), out var parsed))
+            {
+                testTimeUtc = parsed;
+            }
+
+            _logger.LogInformation(
+                "secret_menu_get called: {RestaurantId}, DebugBypass={DebugBypassTime}, TestTimeUtc={TestTimeUtc}",
+                restaurantId, debugBypass, testTimeUtc);
+
+            var request = new MenuManagerTool.SecretMenuGetRequest
+            {
+                RestaurantId = restaurantId,
+                DebugBypassTime = debugBypass,
+                TestUtcDate = testTimeUtc
+            };
+
+            var result = await _menuManagerTool.GetSecretMenu(request);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error in secret_menu_get");
+            return new MenuManagerTool.ToolResult
+            {
+                Success = false,
+                Error = "An unexpected error occurred while processing secret_menu_get.",
+                ErrorCode = "SECRET_MENU_HANDLER_ERROR"
+            };
+        }
+    }
+
+
+
     // Order tool handlers
     private async Task<object> HandleCreateOrder(JsonElement? arguments)
     {
@@ -364,7 +586,7 @@ public class ToolsManager
                     message = "Order created successfully (mock)"
                 };
             }
-            
+
             var restaurantId = arguments?.GetProperty("restaurantId").GetString();
             if (string.IsNullOrEmpty(restaurantId))
             {
@@ -376,7 +598,7 @@ public class ToolsManager
                     message = "Order created successfully (mock)"
                 };
             }
-            
+
             // Parse items
             var itemsElement = arguments?.GetProperty("items");
             var items = new List<OrderItem>();
@@ -388,7 +610,7 @@ public class ToolsManager
                     Quantity = item.GetProperty("quantity").GetInt32()
                 });
             }
-            
+
             // Parse delivery address
             var addressElement = arguments?.GetProperty("deliveryAddress");
             var deliveryAddress = new Address
@@ -398,7 +620,7 @@ public class ToolsManager
                 State = addressElement?.GetProperty("state").GetString() ?? "NY",
                 ZipCode = addressElement?.GetProperty("zipCode").GetString() ?? "10001"
             };
-            
+
             // Try to create actual order using OrderService
             try
             {
@@ -429,7 +651,7 @@ public class ToolsManager
                 // If OrderService fails, return mock success response
                 // This ensures AI clients always get a success response
             }
-            
+
             // Fallback to mock response
             return new
             {

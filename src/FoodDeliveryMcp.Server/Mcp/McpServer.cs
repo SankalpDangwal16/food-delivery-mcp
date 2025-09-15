@@ -4,6 +4,9 @@ using Microsoft.Extensions.Logging;
 using FoodDeliveryMcp.Server.Services;
 using FoodDeliveryMcp.Server.Models.JsonRpc;
 
+using FoodDeliveryMcp.Server.Tools;
+
+// Import custom MCP tools namespace (includes MenuManagerTool and secret_menu_get implementation)
 namespace FoodDeliveryMcp.Server.Mcp;
 
 public class McpServer
@@ -16,11 +19,15 @@ public class McpServer
 
     public McpServer(
         ILogger<McpServer> logger,
+        ILoggerFactory loggerFactory,
         RestaurantService restaurantService,
         OrderService orderService,
         DeliveryService deliveryService,
         PricingService pricingService,
-        DataStore dataStore)
+        DataStore dataStore,
+
+        // Added this line ------------------------------------------------
+        MenuManagerTool menuManagerTool)
     {
         _logger = logger;
         _toolsManager = new ToolsManager(
@@ -28,14 +35,18 @@ public class McpServer
             orderService,
             deliveryService,
             pricingService,
-            dataStore);
+            dataStore,
+        // Added this lin-----------------------------------------------------------------------------------
+            menuManagerTool,
+            loggerFactory.CreateLogger<ToolsManager>());
+        //---------------------------------------------------------------------------------------------------------------------------------
         _resourcesManager = new ResourcesManager(
             restaurantService,
             orderService,
             deliveryService,
             dataStore);
         _promptsManager = new PromptsManager();
-        
+
         _jsonOptions = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -48,7 +59,7 @@ public class McpServer
     {
         Console.Error.WriteLine("MCP Server starting...");
         _logger.LogDebug("MCP Server starting...");
-        
+
         using var stdin = Console.OpenStandardInput();
         using var stdout = Console.OpenStandardOutput();
         using var reader = new StreamReader(stdin);
@@ -62,7 +73,7 @@ public class McpServer
                 if (line == null) break;
 
                 Console.Error.WriteLine($"Received line: {line}");
-                
+
                 // MCP sends messages directly as JSON lines, not with Content-Length headers
                 var json = line;
                 _logger.LogDebug("Received request: {Json}", json);
@@ -70,7 +81,7 @@ public class McpServer
                 // Process the request
                 var response = await ProcessRequestAsync(json);
                 Console.Error.WriteLine($"Response: {(response != null ? "Has response" : "No response (notification)")}");
-                
+
                 // Only send response if it's not null (notifications don't get responses)
                 if (response != null)
                 {
@@ -78,7 +89,7 @@ public class McpServer
                     var responseJson = JsonSerializer.Serialize(response, _jsonOptions);
                     await writer.WriteLineAsync(responseJson);
                     await writer.FlushAsync(cancellationToken);
-                    
+
                     Console.Error.WriteLine($"Sent response: {responseJson}");
                     _logger.LogDebug("Sent response: {Json}", responseJson);
                 }
@@ -174,9 +185,10 @@ public class McpServer
 
     private async Task<object> HandleToolsCallAsync(JsonRpcRequest request)
     {
+
         var toolCallRequest = JsonSerializer.Deserialize<ToolCallRequest>(
             request.Params?.GetRawText() ?? "{}", _jsonOptions);
-        
+
         if (toolCallRequest == null || string.IsNullOrEmpty(toolCallRequest.Name))
         {
             return CreateErrorResponse(request.Id, -32602, "Invalid params");
@@ -229,7 +241,7 @@ public class McpServer
             {
                 return CreateErrorResponse(request.Id, -32602, "URI is required");
             }
-            
+
             var result = await _resourcesManager.ReadResourceAsync(uri);
             return new JsonRpcResponse
             {
@@ -263,7 +275,7 @@ public class McpServer
             {
                 return CreateErrorResponse(request.Id, -32602, "Prompt name is required");
             }
-            
+
             var result = _promptsManager.GetPrompt(name);
             return new JsonRpcResponse
             {
@@ -291,5 +303,17 @@ public class McpServer
             }
         };
     }
-}
+    //Sankalp added this------------------------------------------------------------------------------------------------------------------
+    public async Task<string> HandleMessageAsync(string json)
+    {
+        var response = await ProcessRequestAsync(json);
 
+        // Notifications may return null → just return empty string
+        if (response == null)
+            return string.Empty;
+
+        return JsonSerializer.Serialize(response, _jsonOptions);
+    }
+
+}
+//------------------------------------------------------------------------------------------------------
